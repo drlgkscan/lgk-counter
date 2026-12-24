@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>LGK Parallel Counter</title>
+<style>
+:root{--a:#c2410c;--b:#be123c;--tint:#fff4ea;--ink:#1f2333;--mute:#5d6377;--line:#d9dce6;--voice:#fff1c2;--voiceline:#d97706}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:16px/1.4 system-ui,Roboto,"Noto Sans Kannada",sans-serif;color:var(--ink);background:var(--tint);-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #2563eb;outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--a);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 14px}
+header b{font-size:17px}
+#date{font-size:14px;opacity:.95}
+nav{display:flex;gap:4px;margin-left:auto}
+nav button{min-height:44px;padding:0 14px;border:0;border-radius:10px;background:transparent;color:#fff;font-weight:600}
+nav button.on{background:#fff;color:var(--a)}
+main{max-width:1240px;margin:0 auto;padding:12px 14px 110px}
+.btn{min-height:48px;padding:0 18px;border:1px solid var(--line);border-radius:12px;background:#fff;font-weight:600}
+.btn.main{background:var(--b);border-color:var(--b);color:#fff}
+.btn.red{color:#b91c1c;border-color:#f3b4b4}
+.btn:disabled{opacity:.5}
+/* mic strip */
+#mic{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:8px 10px;margin-bottom:12px}
+#micBtn{min-height:52px;min-width:150px;border:0;border-radius:12px;font-weight:700;color:#fff;background:#64748b}
+#micBtn.on{background:#15803d}
+#micBtn.bad{background:#b91c1c}
+#heard{flex:1;min-width:0;min-height:44px;display:flex;flex-direction:column;justify-content:center}
+#said{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#said{font-size:17px}
+#hint{font-size:14px;color:var(--mute)}
+#lang{min-width:92px}
+/* form */
+.cols{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;gap:14px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px}
+.f{margin-bottom:12px;position:relative}
+.f>label,.lab{display:flex;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:4px}
+.f input,.f select{width:100%;min-height:50px;border:2px solid var(--line);border-radius:10px;padding:0 12px;background:#fff;font-size:18px}
+.f.voice input{background:var(--voice);border-color:var(--voiceline)}
+#pay.voice .chip.on,#scans.voice .chip.on{background:var(--voice);border-color:var(--voiceline);color:var(--ink)}
+#scans.voice .chip.on small{color:var(--mute)}
+.f.locked input{border-color:#2563eb}
+.lk{color:#1d4ed8;font-weight:600}
+.sug{margin-top:6px;width:100%;min-height:44px;border:2px dashed var(--voiceline);border-radius:10px;background:var(--voice);text-align:left;padding:4px 12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;border-radius:12px;border:2px solid transparent}
+.chip{min-height:48px;padding:4px 13px;border-radius:11px;border:2px solid var(--line);background:#fff;font-weight:600;text-align:left}
+.chip small{font-weight:500;color:var(--mute)}
+.g{margin-bottom:8px}
+.g .lab{margin:0 0 3px}
+.g.Pregnancy .chip{background:#fdf2f8;border-color:#f5cfe3}.g.Abdomen .chip{background:#ecf6fe;border-color:#c3e1f7}
+.g.Small .chip{background:#fff8e1;border-color:#f0dfa8}.g.Doppler .chip{background:#f3f0ff;border-color:#d8cffa}
+.chip.on,.g .chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.on small{color:#e4e6ee}
+#pay .chip{min-width:92px;text-align:center;font-size:18px}
+#bar{position:fixed;left:0;right:0;bottom:0;z-index:4;background:#fff;border-top:2px solid var(--a);padding:10px 14px;display:flex;gap:14px;align-items:center;justify-content:center}
+#bar .sum{flex:0 1 760px;min-width:0}
+#due{font-size:24px;font-weight:800}
+#dueNote{font-size:14px;color:var(--mute)}
+#save{min-height:58px;font-size:19px;min-width:190px}
+/* queue */
+.counts{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.counts .btn.on{background:var(--ink);color:#fff}
+#age{margin-left:auto;font-size:14px;color:var(--mute)}
+.list{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(330px,1fr))}
+.card{border-radius:14px;padding:10px 12px;background:#dbeafe;border:2px solid #93c5fd;display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.card.In{background:#fde68a;border-color:#f59e0b}.card.Done{background:#d1fadf;border-color:#6fd195}
+.card.Cancelled,.card.Refunded{background:#eceef3;border-color:#cbd0dc}
+.card .no{font-size:30px;font-weight:800;line-height:1.1}
+.card .nm{font-size:19px;font-weight:700;overflow-wrap:anywhere}
+.card .sc{grid-column:2}
+.card .mny{grid-column:2;font-size:15px}
+.owe{color:#b91c1c;font-weight:700}
+.card .act{grid-column:1/-1;display:flex;gap:8px;margin-top:8px}
+.card .act .btn{flex:1}
+.empty{padding:36px 12px;text-align:center;color:var(--mute)}
+/* day end */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.tile span{display:block;font-size:14px;color:var(--mute)}
+.tile b{font-size:22px}
+table{width:100%;border-collapse:collapse}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:14px;color:var(--mute)}
+td input{width:120px;min-height:44px;border:2px solid var(--line);border-radius:9px;text-align:right;padding:0 8px;background:#fffbe0}
+.ok{color:#15803d;font-weight:700}.no{color:inherit}.bad{color:#b91c1c;font-weight:700}
+#verdict{font-size:20px;font-weight:800;border-radius:12px;padding:12px;margin:12px 0;background:#eceef3}
+#verdict.ok{background:#d1fadf}#verdict.bad{background:#fee2e2}
+#verdict p{font-size:16px;font-weight:500;color:var(--ink);margin:6px 0 0}
+/* dialogs */
+.veil{position:fixed;inset:0;z-index:10;background:rgba(25,27,40,.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}
+.box{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:620px}
+.box h2{margin:0 0 4px;font-size:21px}
+.box .row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.box hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+#toast{position:fixed;left:50%;top:70px;transform:translateX(-50%);z-index:20;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;max-width:92vw}
+#toast.bad{background:#b91c1c;color:#fff}
+#login{max-width:400px;margin:8vh auto}
+@media(max-width:820px){.cols{grid-template-columns:1fr}nav{margin:0;width:100%}nav button{flex:1;padding:0 6px}#bar{justify-content:space-between}#save{min-width:130px}#mic{flex-wrap:wrap}#heard{order:3;flex-basis:100%}}
+</style>
+</head>
+<body>
+
+<header>
+  <b>LGK Parallel Counter</b><span id="date"></span>
+  <nav id="nav" hidden></nav>
+</header>
+
+<main>
+  <section id="login" class="panel">
+    <div class="f" id="urlBox" hidden>
+      <label for="url">Apps Script address (ends in /exec), asked only once</label>
+      <input id="url" autocomplete="off" inputmode="url">
+    </div>
+    <div class="f"><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" autocomplete="off"></div>
+    <div class="f" id="codeBox" hidden><label for="code">6-digit code from the email</label><input id="code" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div>
+    <button class="btn main" id="go" style="width:100%">Open</button>
+    <p id="loginMsg" class="bad" role="alert"></p>
+  </section>
+
+  <section id="v-new" hidden>
+    <div id="mic">
+      <button id="micBtn" type="button">Start mic</button>
+      <div id="heard" aria-live="off"><span id="said"></span><span id="hint"></span></div>
+      <button id="lang" class="btn" type="button">English</button>
+    </div>
+    <div class="cols">
+      <div class="panel">
+        <div class="f" id="f-name"><label for="name"><span>Patient name / ಹೆಸರು</span><i class="lk"></i></label><input id="name" autocomplete="off" autocapitalize="words"></div>
+        <div class="two">
+          <div class="f" id="f-ref"><label for="ref"><span>Sharavathi bill / token</span><i class="lk"></i></label><input id="ref" autocomplete="off" autocapitalize="characters"></div>
+          <div class="f" id="f-referred"><label for="referred"><span>Referred by</span><i class="lk"></i></label><input id="referred" list="docs" autocomplete="off" autocapitalize="words"><datalist id="docs"></datalist></div>
+        </div>
+        <div class="lab"><span>Advance already paid, or a future booking</span></div>
+        <div class="chips" id="adv" style="margin-bottom:10px"></div>
+        <div class="two" id="advBox" hidden>
+          <div class="f"><label for="advance">Advance amount</label><input id="advance" inputmode="decimal" autocomplete="off"></div>
+          <div class="f" id="dateBox"><label for="visitDate">Appointment date</label><input id="visitDate" type="date"></div>
+        </div>
+        <div class="lab"><span id="payLab">Payment</span><i class="lk" id="lk-mode"></i></div>
+        <div class="chips" id="pay" style="margin-bottom:10px"></div>
+        <div id="sug-mode"></div>
+        <div class="two" id="moneyBox">
+          <div class="f" id="f-upiPart" hidden><label for="upiPart">UPI part</label><input id="upiPart" inputmode="decimal" autocomplete="off"></div>
+          <div class="f" id="f-utr" hidden><label for="utr"><span>UTR last 5 digits</span><i class="lk"></i></label><input id="utr" inputmode="numeric" maxlength="12" autocomplete="off"></div>
+          <div class="f" id="f-payNow" hidden><label for="payNow">Paying less now? Amount</label><input id="payNow" inputmode="decimal" autocomplete="off" placeholder="All"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="lab"><span>Scan type</span><i class="lk" id="lk-scan"></i></div>
+        <div id="sug-scan"></div>
+        <div id="scans"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="v-queue" hidden>
+    <div class="counts" id="counts"></div>
+    <div class="list" id="list"></div>
+  </section>
+
+  <section id="v-exp" hidden>
+    <div class="cols">
+      <div class="panel">
+        <div class="lab"><span>Cash given out today</span></div>
+        <div class="chips" id="cats" style="margin-bottom:12px"></div>
+        <div class="two">
+          <div class="f"><label for="xAmt">Amount</label><input id="xAmt" inputmode="decimal" autocomplete="off"></div>
+          <div class="f"><label for="xTo">Paid to</label><input id="xTo" autocomplete="off"></div>
+        </div>
+        <div class="f"><label for="xNote">What for</label><input id="xNote" autocomplete="off"></div>
+        <button class="btn main" id="xSave" style="width:100%">Save expense</button>
+        <p style="color:var(--mute);font-size:14px">Refunds for a cancelled or changed scan are given from the patient's card in Queue, not here.</p>
+      </div>
+      <div class="panel" id="xList"></div>
+    </div>
+  </section>
+
+  <section id="v-sec" hidden>
+    <div class="counts"><button class="btn" id="sLoad">Refresh</button></div>
+    <div id="sBody"></div>
+  </section>
+
+  <section id="v-day" hidden>
+    <div class="counts"><input id="dDate" type="date" class="btn" aria-label="Day"><button class="btn" id="dLoad">Refresh</button></div>
+    <div id="dBody"></div>
+  </section>
+</main>
+
+<div id="bar" hidden>
+  <div class="sum"><div id="due"></div><div id="dueNote"></div></div>
+  <button class="btn" id="clear">Clear</button>
+  <button class="btn main" id="save">Save</button>
+</div>
+<div id="modal"></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+'use strict';
+/* This one file works in two places:
+   1. Inside Apps Script (the /exec address): everything except the microphone. Google blocks the mic there.
+   2. On an ordinary https page such as GitHub Pages: everything, including the microphone.
+   It holds no patient data, no PIN and no address, so it is safe to put on a public page. */
+
+var $ = function (id) { return document.getElementById(id); };
+var IN_GOOGLE = typeof google !== 'undefined' && !!(google.script && google.script.run);
+var store = {
+  get: function (k) { try { return localStorage.getItem('lgkp_' + k) || ''; } catch (e) { return ''; } },
+  set: function (k, v) { try { localStorage.setItem('lgkp_' + k, v); } catch (e) { /* works without it */ } }
+};
+var S = { tok: store.get('tok'), url: store.get('url'), boot: null, view: '', rows: [], rev: '', seen: 0, filter: 'Active' };
+var DAYS = [['#334155', '#b91c1c', '#f3f5f9'], ['#1d4ed8', '#c2410c', '#eef3ff'], ['#15803d', '#c2410c', '#effaf1'], ['#7e22ce', '#b91c1c', '#f8f1ff'],
+  ['#c2410c', '#be123c', '#fff4ea'], ['#b91c1c', '#1d4ed8', '#fff1f0'], ['#7c4a21', '#a16207', '#fbf5e9']];
+
+/* ---------------------------------------------------------------- talking to the sheet */
+function call(fn, args) {
+  var text = JSON.stringify({ fn: fn, tok: S.tok, args: args || {} });
+  var go = IN_GOOGLE
+    ? new Promise(function (ok, no) { google.script.run.withSuccessHandler(ok).withFailureHandler(no).api(text); })
+    : fetch(S.url, { method: 'POST', body: text }).then(function (r) { return r.text(); });
+  return go.then(function (t) {
+    var r;
+    try { r = JSON.parse(t); } catch (e) { throw new Error('The sheet did not answer properly. Check the address and that access is set to Anyone.'); }
+    if (r.ok) return r.data;
+    var err = new Error(r.error); err.code = r.code || 'SERVER';
+    if (r.code === 'LOGIN') { S.tok = ''; store.set('tok', ''); showLogin(r.error); }
+    throw err;
+  }, function () { var err = new Error('NOT SAVED. No internet, or Google is not answering. Nothing is lost: press again.'); err.code = 'NET'; throw err; });
+}
+function newKey() { return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10); }
+
+/* ---------------------------------------------------------------- small helpers */
+function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+function button(text, cls, fn) { var b = el('button', cls || 'btn', text); b.type = 'button'; b.onclick = fn; return b; }
+function rs(n) { n = Math.round(n * 100) / 100; return (n < 0 ? '-' : '') + '₹' + Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 }); }
+function num(id) { var n = Number($(id).value.replace(/[, ]/g, '')); return isFinite(n) ? n : 0; }
+function keyToISO(k) { k = String(k); return k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6); }
+function clock(ms) { return new Date(ms).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }); }
+var toastT;
+function toast(t, bad) { var e = $('toast'); e.textContent = t; e.className = bad ? 'bad' : ''; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(function () { e.hidden = true; }, bad ? 6000 : 2800); }
+function closeBox() { $('modal').textContent = ''; }
+function box(title) {
+  closeBox();
+  var v = el('div', 'veil'), b = el('div', 'box');
+  b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true');
+  b.append(el('h2', '', title)); v.append(b);
+  v.onclick = function (e) { if (e.target === v) closeBox(); };
+  $('modal').append(v);
+  return b;
+}
+function ask(title, lines, yes) {
+  return new Promise(function (done) {
+    var b = box(title);
+    lines.forEach(function (l) { b.append(el('p', '', l)); });
+    var r = el('div', 'row');
+    r.append(button('Go back', 'btn', function () { closeBox(); done(false); }), button(yes, 'btn main', function () { closeBox(); done(true); }));
+    b.append(r);
+    b.parentNode.onclick = null;
+  });
+}
+/** Sends a change. If the sheet warns (same name, same UTR...), asks once and sends again. */
+function send(fn, args, btn) {
+  if (btn) btn.disabled = true;
+  return call(fn, args).catch(function (e) {
+    if (e.code !== 'WARN') throw e;
+    return ask('Please check', e.message.split('\n'), 'It is correct, save').then(function (yes) {
+      if (!yes) { var c = new Error(''); c.code = 'BACK'; throw c; }
+      return call(fn, Object.assign({}, args, { force: true }));
+    });
+  }).finally(function () { if (btn) btn.disabled = false; });
+}
+function fail(e) { if (e.message) toast(e.message, true); }
+
+/* ---------------------------------------------------------------- the money shown before saving (same rules as Code.gs) */
+function surcharge(fee) {
+  if (!(fee > 0)) return 0;
+  if (S.boot.cashRule === 'SLAB') return fee <= 1000 ? 10 : fee <= 2500 ? 20 : 30;
+  return Math.ceil(fee / 1000) * 10;
+}
+/** r = what is already on the bill (zeros for a new patient) */
+function quote(r, mode, upiPart, payNow) {
+  var due = Math.round((r.balance) * 100) / 100, x = payNow > 0 ? Math.min(payNow, due) : due, cash = 0, upi = 0, extra = 0;
+  if (mode === 'UPI') upi = x;
+  if (mode === 'Split') upi = Math.min(upiPart, x);
+  if (mode === 'Cash' || mode === 'Split') cash = x - upi;
+  if (cash > 0) extra = Math.max(0, surcharge(r.feeInCash + cash) - r.surcharge);
+  return { cash: cash + extra, upi: upi, extra: extra, left: due - x };
+}
+
+/* ================================================================ NEW PATIENT FORM */
+var VOICE = ['name', 'ref', 'referred', 'utr'];          // text boxes the mic may fill
+var F = {};                                              // each: value, from ('', voice, hand), until (lock time)
+var LOCK = 20000;
+var formKey = newKey(), confirmed = false, saving = false;
+
+function resetForm() {
+  ['name', 'ref', 'referred', 'utr', 'scan', 'mode'].forEach(function (k) { F[k] = { value: '', from: '', until: 0, focus: false, sug: '' }; });
+  F.adv = '';
+  ['name', 'ref', 'referred', 'utr', 'advance', 'visitDate', 'upiPart', 'payNow'].forEach(function (id) { $(id).value = ''; });
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  formKey = newKey(); confirmed = false;
+  paint();
+}
+function locked(k) { return F[k].focus || Date.now() < F[k].until; }
+function byHand(k, v) { F[k].value = v; F[k].from = 'hand'; F[k].until = Date.now() + LOCK; F[k].sug = ''; confirmed = false; }
+
+/** The only way the mic can change the form.
+    Being edited, or edited in the last 20 s: ignored. Corrected by hand earlier: offered, never overwritten. */
+function byVoice(k, v) {
+  if (saving || !v || F[k].value === v) return '';
+  if (locked(k)) return 'locked';
+  if (F[k].from === 'hand' && F[k].value) { F[k].sug = v; paint(); return 'offered'; }
+  F[k].value = v; F[k].from = 'voice'; F[k].sug = ''; confirmed = false;
+  if ($(k)) $(k).value = v;
+  paint();
+  return 'filled';
+}
+VOICE.forEach(function (k) {
+  var i = $(k);
+  i.addEventListener('focus', function () { F[k].focus = true; if (F[k].from === 'voice') F[k].from = 'hand'; paint(); });
+  i.addEventListener('blur', function () { F[k].focus = false; F[k].until = Date.now() + LOCK; paint(); });
+  i.addEventListener('input', function () { byHand(k, i.value); paint(); });
+});
+['advance', 'visitDate', 'upiPart', 'payNow'].forEach(function (id) { $(id).addEventListener('input', function () { confirmed = false; paint(); }); });
+
+function isDoctor() { return S.boot.role === 'Doctor'; }
+function scanOf(name) { return S.boot.scans.filter(function (s) { return s.name === name; })[0]; }
+
+function buildForm() {
+  var groups = {};
+  $('scans').textContent = '';
+  S.boot.scans.forEach(function (s) {
+    if (!groups[s.group]) {
+      var g = groups[s.group] = el('div', 'g ' + s.group);
+      g.append(el('div', 'lab', s.group), el('div', 'chips'));
+      $('scans').append(g);
+    }
+    var b = button('', 'chip', function () { byHand('scan', s.name); paint(); });
+    b.append(s.name + ' ', el('small', '', rs(s.fee))); b.dataset.v = s.name;
+    groups[s.group].lastChild.append(b);
+  });
+  $('adv').textContent = '';
+  [['', 'None'], ['Today', "Today's token"], ['Earlier', 'Booked earlier'], ['Future', 'Book a future date']].forEach(function (a) {
+    var b = button(a[1], 'chip', function () {
+      F.adv = a[0]; $('advance').value = a[0] ? S.boot.advance : '';
+      if (a[0] === 'Future' && F.mode.value !== 'Cash' && F.mode.value !== 'UPI') byHand('mode', 'UPI');
+      confirmed = false; paint();
+    });
+    b.dataset.v = a[0]; $('adv').append(b);
+  });
+  $('pay').textContent = '';
+  ['Cash', 'UPI', 'Split', 'Pending'].forEach(function (m) {
+    var b = button(m, 'chip', function () { byHand('mode', m); paint(); });
+    b.dataset.v = m; $('pay').append(b);
+  });
+  $('docs').textContent = '';
+  S.boot.doctors.forEach(function (d) { var o = el('option'); o.value = d.name; $('docs').append(o); });
+}
+
+function sugButton(k) {
+  return button('Heard: ' + F[k].sug + '. Tap to use it', 'sug', function () { var v = F[k].sug; byHand(k, v); if ($(k)) $(k).value = v; paint(); });
+}
+function paint() {
+  if (!S.boot) return;
+  VOICE.forEach(function (k) {
+    var f = $('f-' + k), old = f.querySelector('.sug');
+    f.classList.toggle('voice', F[k].from === 'voice');
+    f.classList.toggle('locked', locked(k));
+    if (old) old.remove();
+    if (F[k].sug) f.append(sugButton(k));
+  });
+  ['scan', 'mode'].forEach(function (k) { $('sug-' + k).textContent = ''; if (F[k].sug) $('sug-' + k).append(sugButton(k)); });
+  $('scans').className = F.scan.from === 'voice' ? 'voice' : '';
+  $('pay').classList.toggle('voice', F.mode.from === 'voice');
+  mark('scans', F.scan.value); mark('pay', F.mode.value); mark('adv', F.adv);
+  paintLocks();
+
+  var future = F.adv === 'Future', m = F.mode.value;
+  $('advBox').hidden = !F.adv; $('dateBox').hidden = !future;
+  $('payLab').textContent = future ? 'How is the advance paid?' : 'Payment';
+  $('pay').querySelectorAll('.chip').forEach(function (b) { b.hidden = future && (b.dataset.v === 'Split' || b.dataset.v === 'Pending'); });
+  $('f-upiPart').hidden = future || m !== 'Split';
+  $('f-utr').hidden = !(m === 'UPI' || m === 'Split');
+  $('f-payNow').hidden = future || !m || m === 'Pending';
+
+  // what to collect
+  var s = scanOf(F.scan.value), t = '', note = '';
+  if (!s) { t = 'Choose the scan'; }
+  else {
+    var adv = F.adv ? num('advance') : 0;
+    if (future) { t = 'Collect ' + rs(adv) + ' advance'; note = s.name + ', ' + rs(s.fee - adv) + ' to pay on the day'; }
+    else {
+      var q = quote({ balance: s.fee - adv, feeInCash: 0, surcharge: 0 }, m, num('upiPart'), num('payNow'));
+      if (!m) t = rs(s.fee - adv) + (adv ? ' after advance' : '');
+      else if (m === 'Pending') t = 'Nothing now, ' + rs(q.left) + ' due';
+      else t = 'Collect ' + (m === 'Split' ? rs(q.upi) + ' UPI + ' + rs(q.cash) + ' cash' : rs(q.cash + q.upi) + ' ' + (m === 'UPI' ? 'UPI' : 'cash'));
+      note = [s.name + ' ' + rs(s.fee), adv ? 'advance ' + rs(adv) : '', q.extra ? 'cash charge ' + rs(q.extra) : '', m && m !== 'Pending' && q.left > 0 ? rs(q.left) + ' still due' : ''].filter(String).join(' · ');
+    }
+  }
+  $('due').textContent = t; $('dueNote').textContent = note;
+  var spoken = voiceFields().length > 0;
+  $('save').textContent = saving ? 'Saving…' : spoken && !confirmed ? 'Check & save' : 'Save';
+  $('save').disabled = saving;
+}
+function voiceFields() { return ['name', 'scan', 'mode', 'referred', 'ref', 'utr'].filter(function (k) { return F[k].from === 'voice'; }); }
+function mark(id, v) { $(id).querySelectorAll('.chip').forEach(function (b) { var on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }
+function paintLocks() {
+  VOICE.concat('scan', 'mode').forEach(function (k) {
+    var e = $('lk-' + k) || $('f-' + k).querySelector('.lk'), left = Math.ceil((F[k].until - Date.now()) / 1000);
+    var t = F[k].focus ? '🔒 mic off here' : left > 0 && F[k].from === 'hand' ? '🔒 ' + left + ' s' : '';
+    if (e.textContent !== t) e.textContent = t;
+    if ($('f-' + k) && VOICE.indexOf(k) >= 0) $('f-' + k).classList.toggle('locked', locked(k));
+  });
+}
+
+$('clear').onclick = function () {
+  if (!F.name.value && !F.scan.value) return resetForm();
+  ask('Clear this patient?', [F.name.value || 'No name yet'], 'Clear').then(function (y) { if (y) { hush(); resetForm(); } });
+};
+$('save').onclick = function () {
+  if (saving) return;
+  if (F.name.value.trim().length < 2) return toast('Enter the patient name.', true);
+  if (!F.scan.value) return toast('Choose the scan type.', true);
+  if (!F.mode.value) return toast('Choose the payment mode.', true);
+  if (voiceFields().length && !confirmed) {
+    var label = { name: 'Name', scan: 'Scan', mode: 'Payment', referred: 'Referred by', ref: 'Sharavathi no.', utr: 'UTR' };
+    return ask('Is this right?', voiceFields().map(function (k) { return label[k] + ': ' + F[k].value; }).concat($('due').textContent), 'Yes, save')
+      .then(function (y) { if (y) { confirmed = true; doSave(); } });
+  }
+  doSave();
+};
+function doSave() {
+  saving = true; paint();
+  send('save', { key: formKey, name: F.name.value, ref: F.ref.value, referred: F.referred.value, scan: F.scan.value, advType: F.adv,
+    advance: num('advance'), visitDate: $('visitDate').value, mode: F.mode.value,
+    upiPart: num('upiPart'), payNow: F.adv === 'Future' ? 0 : num('payNow'), utr: $('f-utr').hidden ? '' : F.utr.value })
+    .then(function (d) {
+      hush(); saving = false; resetForm(); S.rev = '';
+      toast('Saved: no. ' + d.row.id.slice(-3) + ' ' + d.row.name + (d.row.balance > 0 ? ', ' + rs(d.row.balance) + ' due' : ''));
+    })
+    .catch(function (e) { saving = false; paint(); fail(e); });
+}
+
+/* ================================================================ THE MICROPHONE */
+var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+var ANDROID = /Android/i.test(navigator.userAgent);
+var mic = { want: false, on: false, rec: null, fails: 0, timer: 0, since: 0, deafUntil: 0, armed: null, last: '', lastAt: 0, lang: store.get('lang') || 'en-IN', wake: null };
+
+function micShow(text, hint) { if (text !== undefined) $('said').textContent = text; if (hint !== undefined) $('hint').textContent = hint; }
+function micPaint(state) {
+  var b = $('micBtn');
+  b.className = state === 'bad' ? 'bad' : mic.want ? 'on' : '';
+  b.textContent = state === 'bad' ? 'Mic blocked' : mic.want ? 'Listening · Pause' : 'Mic paused · Start';
+  b.setAttribute('aria-pressed', mic.want);
+  $('lang').textContent = mic.lang === 'kn-IN' ? 'ಕನ್ನಡ' : 'English';
+}
+function micUsable() { return mic.want && S.view === 'new' && !document.hidden; }
+
+function micStart() {
+  clearTimeout(mic.timer);
+  if (!micUsable() || mic.on) return;
+  var rec = mic.rec = new Rec(), pending = '';
+  rec.lang = mic.lang;
+  rec.interimResults = true;
+  rec.maxAlternatives = 1;
+  // Android repeats phrases in continuous mode, so there each phrase is one short session and we restart at once.
+  rec.continuous = !ANDROID;
+  mic.on = true; mic.since = Date.now();
+  rec.onresult = function (e) {
+    if (rec !== mic.rec) return;
+    if (ANDROID) {
+      var r = e.results[e.results.length - 1][0];
+      pending = r.transcript; micShow(pending);
+      return;
+    }
+    for (var i = e.resultIndex; i < e.results.length; i++) {
+      micShow(e.results[i][0].transcript.trim());
+      if (e.results[i].isFinal) hear(e.results[i][0].transcript, e.results[i][0].confidence);
+    }
+  };
+  rec.onerror = function (e) {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      mic.want = false; micPaint('bad');
+      micShow('', IN_GOOGLE ? 'Google blocks the mic on this address. Open the voice page instead. Touch works here.' : 'Allow the microphone for this page in Chrome, then press again.');
+    } else if (e.error === 'audio-capture') {
+      mic.want = false; micPaint('bad'); micShow('', 'No microphone found, or another app is using it.');
+    } else if (e.error === 'network') { mic.fails++; micShow('', 'Speech service not reachable. Trying again. Touch works.'); }
+  };
+  rec.onend = function () {
+    if (rec !== mic.rec) return;
+    mic.on = false;
+    if (pending) hear(pending, 1);
+    if (!micUsable()) return;
+    mic.fails = !pending && Date.now() - mic.since < 1000 ? mic.fails + 1 : 0;       // ended at once: slow down, never spin
+    mic.timer = setTimeout(micStart, Math.min(300 * Math.pow(2, mic.fails), 10000));
+  };
+  try { rec.start(); } catch (e) { mic.on = false; mic.fails++; mic.timer = setTimeout(micStart, 1500); }
+}
+function micStop() {
+  clearTimeout(mic.timer);
+  var r = mic.rec; mic.rec = null; mic.on = false;
+  if (r) try { r.abort(); } catch (e) { /* already stopped */ }
+}
+/** After a save or clear: drop whatever was being said, so it can't land on the next patient. */
+function hush() { mic.deafUntil = Date.now() + 1200; mic.armed = null; micStop(); micShow('', tip()); if (micUsable()) mic.timer = setTimeout(micStart, 400); }
+function micSync() { if (micUsable()) micStart(); else micStop(); }
+function tip() { return mic.lang === 'kn-IN' ? 'ಹೀಗೆ ಹೇಳಿ: "ಹೆಸರು ರಮೇಶ್ ಹೆಗಡೆ, ಸ್ಕ್ಯಾನ್ ಹೊಟ್ಟೆ, ಕ್ಯಾಶ್"' : 'Say: "name Ramesh Hegde, scan abdomen pelvis, payment cash". Other talk is ignored.'; }
+
+$('micBtn').onclick = function () {
+  if (!Rec) return micShow('', 'This browser has no speech typing. Use Chrome.');
+  mic.want = !mic.want; mic.fails = 0; micPaint(); micShow('', mic.want ? tip() : 'Paused. Nothing is being heard.');
+  micSync(); keepAwake();
+};
+$('lang').onclick = function () { mic.lang = mic.lang === 'kn-IN' ? 'en-IN' : 'kn-IN'; store.set('lang', mic.lang); micPaint(); micShow('', tip()); micStop(); micSync(); };
+document.addEventListener('visibilitychange', function () { micSync(); keepAwake(); if (!document.hidden && S.view === 'queue') poll(); });
+function keepAwake() { if (mic.want && !document.hidden && navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () { }); }
+setInterval(function () { if (micUsable() && !mic.on && Date.now() - mic.since > 12000) micStart(); }, 5000);
+
+/* ---------------------------------------------------------------- understanding what was said
+   Speech changes the form only if it holds a command word. Everything else in the room is ignored. */
+var KEYS = [
+  ['name', 'patient name|patient\'s name|name is|name|ರೋಗಿಯ ಹೆಸರು|ಹೆಸರು'],
+  ['referred', 'referred by|referred from|refer by|reference by|reference|doctor name|ಡಾಕ್ಟರ್|ವೈದ್ಯರು'],
+  ['ref', 'bill number|bill no|token number|token no|token|ಬಿಲ್ ನಂಬರ್|ಟೋಕನ್'],
+  ['utr', 'utr number|utr|u t r|ಯುಟಿಆರ್'],
+  ['mode', 'payment mode|payment by|payment|paid by|paying by|ಪಾವತಿ'],
+  ['scan', 'scan type|scan is|scan for|scan|study|ಸ್ಕ್ಯಾನ್']
+];
+var KEYRE = new RegExp('(^|\\s)(' + KEYS.map(function (k) { return k[1]; }).join('|') + ')(?=\\s|$)', 'g');
+var PAYWORDS = [['UPI', 'upi|u p i|google pay|gpay|g pay|phone pe|phonepe|paytm|online|ಯುಪಿಐ|ಗೂಗಲ್ ಪೇ|ಫೋನ್ ಪೇ'], ['Split', 'split|half half|cash and upi'], ['Pending', 'pending|pay later|ಬಾಕಿ'], ['Cash', 'cash|ಕ್ಯಾಶ್|ನಗದು']];
+
+function has(text, w) { return (' ' + text + ' ').indexOf(' ' + w + ' '); }
+function tidy(t) { return String(t).toLowerCase().replace(/[.,;:!?"]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function keyOfWord(w) { return KEYS.filter(function (k) { return k[1].split('|').indexOf(w) >= 0; })[0][0]; }
+
+/** Longest matching scan words win, so "growth with doppler" is not read as "growth". */
+function findScan(text) {
+  var best = null;
+  S.boot.scans.forEach(function (s) {
+    s.words.concat(tidy(s.name)).forEach(function (w) {
+      w = tidy(w); var at = w ? has(text, w) : -1;
+      if (at >= 0 && (!best || w.length > best.len)) best = { name: s.name, len: w.length, at: at };
+    });
+  });
+  return best;
+}
+function findPay(text) {
+  for (var i = 0; i < PAYWORDS.length; i++) {
+    var ws = PAYWORDS[i][1].split('|');
+    for (var j = 0; j < ws.length; j++) { var at = has(text, ws[j]); if (at >= 0) return { mode: PAYWORDS[i][0], at: at }; }
+  }
+  return null;
+}
+function findDoctor(text) {
+  var bare = text.replace(/^(dr|doctor)\s+/, ''), hit = null;
+  S.boot.doctors.forEach(function (d) {
+    d.words.concat(tidy(d.name).replace(/^dr\s+/, '')).forEach(function (w) { if (w && has(bare, tidy(w)) >= 0 && (!hit || w.length > hit.len)) hit = { name: d.name, len: w.length }; });
+  });
+  return hit ? hit.name : bare ? 'Dr. ' + title(bare) : '';
+}
+function title(t) { return t.replace(/(^|\s)([a-z])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
+function cutName(t) {
+  var s = findScan(t), p = findPay(t), at = Math.min(s ? s.at : 1e9, p ? p.at : 1e9);
+  t = (at < 1e9 ? t.slice(0, at) : t).replace(/^(is|of)\s+/, '').replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim();
+  return t.length >= 2 && t.split(' ').length <= 6 ? title(t) : '';
+}
+
+/** Turns one sentence into {name, scan, mode, ...}. Empty when there is no command word. */
+function understand(text) {
+  var parts = [], m, out = {}, armed = null;
+  KEYRE.lastIndex = 0;
+  while ((m = KEYRE.exec(text))) parts.push({ k: keyOfWord(m[2]), from: m.index, to: KEYRE.lastIndex });
+  if (!parts.length) return { out: out, armed: null };
+  parts.forEach(function (p, i) {
+    var seg = text.slice(p.to, i + 1 < parts.length ? parts[i + 1].from : text.length).trim();
+    if (!seg && i === parts.length - 1) armed = p.k;
+    if (p.k === 'name') out.name = cutName(seg) || out.name;
+    if (p.k === 'referred' && seg) { var c = findPay(seg); out.referred = findDoctor((c ? seg.slice(0, c.at) : seg).trim()); }
+    if (p.k === 'ref' && /\d/.test(seg)) out.ref = (seg.match(/^[a-z]?\s?[\d\s-]+/) || [''])[0].replace(/\s/g, '').toUpperCase();
+    if (p.k === 'utr') { var d = seg.replace(/\D/g, ''); if (d.length >= 4) out.utr = d.slice(-5); }
+  });
+  var scan = findScan(text), pay = findPay(text);
+  if (scan) { out.scan = scan.name; armed = armed === 'scan' ? null : armed; }
+  if (pay) out.mode = pay.mode;
+  return { out: out, armed: armed };
+}
+function hear(raw, confidence) {
+  var text = tidy(raw), now = Date.now();
+  if (!text || now < mic.deafUntil || saving || $('modal').firstChild) return;
+  if (text === mic.last && now - mic.lastAt < 2500) return;               // the same phrase sent twice
+  mic.last = text; mic.lastAt = now;
+  if (confidence > 0 && confidence < 0.45) return micShow(raw.trim(), 'Not clear. Please say it again.');
+  var u = understand(text);
+  if (!Object.keys(u.out).length && !u.armed && mic.armed && now < mic.armed.until) {      // "name" ... pause ... "Ramesh Hegde"
+    var k = mic.armed.k;
+    u = understand((k === 'referred' ? 'referred by' : k === 'ref' ? 'token' : k === 'mode' ? 'payment' : k) + ' ' + text);
+  }
+  mic.armed = u.armed ? { k: u.armed, until: now + 6000 } : null;
+  var res = Object.keys(u.out).map(function (f) { return byVoice(f, u.out[f]); });
+  micShow(raw.trim(), res.indexOf('locked') >= 0 ? 'A field you are editing was left alone.' : res.indexOf('offered') >= 0 ? 'Your typed entry was kept. Tap the yellow line to change it.'
+    : res.indexOf('filled') >= 0 ? 'Filled in yellow. Check it.' : mic.armed ? 'Go on…' : 'Ignored: no command word.');
+}
+
+/* ================================================================ QUEUE */
+function poll() {
+  if (S.view !== 'queue' || document.hidden || !S.tok) return;
+  call('list', { rev: S.rev }).then(function (d) {
+    S.seen = Date.now();
+    if (d.same) return paintAge();
+    S.rows = d.rows; S.rev = d.rev; paintQueue();
+  }).catch(function (e) { if (e.code === 'NET') { $('age').textContent = 'No connection. Showing the list from ' + (S.seen ? clock(S.seen) : 'earlier'); $('age').className = 'bad'; } else fail(e); });
+}
+setInterval(poll, 10000);
+setInterval(function () { if (S.boot && S.view === 'new') paintLocks(); }, 1000);
+function paintAge() { var a = $('age'); if (a) { a.className = ''; a.textContent = S.seen ? 'Updated ' + clock(S.seen) : ''; } }
+function putRow(r) { var i = S.rows.findIndex(function (x) { return x.id === r.id; }); if (i >= 0) S.rows[i] = r; else S.rows.push(r); S.rev = ''; paintQueue(); }
+
+function paintQueue() {
+  var c = $('counts'), l = $('list'), n = function (s) { return S.rows.filter(function (r) { return r.status === s; }).length; };
+  c.textContent = ''; l.textContent = '';
+  [['Active', 'Waiting ' + n('Waiting') + ' · In scan ' + n('In Scan')], ['Done', 'Done ' + n('Done')], ['All', 'All ' + S.rows.length]].forEach(function (f) {
+    c.append(button(f[1], 'btn' + (S.filter === f[0] ? ' on' : ''), function () { S.filter = f[0]; paintQueue(); }));
+  });
+  var age = el('span'); age.id = 'age'; c.append(age); paintAge();
+  var order = { 'In Scan': 0, 'Waiting': 1, 'Done': 2, 'Cancelled': 3, 'Refunded': 3 };
+  var show = S.rows.filter(function (r) { return S.filter === 'All' || (S.filter === 'Done' ? r.status === 'Done' : order[r.status] < 2 || (r.balance !== 0 && r.status !== 'Refunded')); })
+    .sort(function (a, b) { return order[a.status] - order[b.status] || (a.status === 'Done' ? b.end - a.end : a.at - b.at); });
+  if (!show.length) l.append(el('div', 'empty', S.seen ? 'No patients here.' : 'Loading…'));
+  show.forEach(function (r) {
+    var d = el('div', 'card ' + r.status.split(' ')[0]);
+    d.append(el('div', 'no', r.id.slice(-3).replace(/^0/, '')), el('div', 'nm', r.name));
+    d.append(el('div', 'sc', r.scan + (r.scan !== r.billed ? ' (billed ' + r.billed + ')' : '') + (r.ref ? ' · ' + r.ref : ' · no Sharavathi no.')));
+    var m = el('div', 'mny');
+    m.append(r.balance > 0 ? el('span', 'owe', rs(r.balance) + ' to collect') : r.balance < 0 ? el('span', 'owe', rs(-r.balance) + ' to give back') : r.status === 'Cancelled' || r.status === 'Refunded' ? r.status : 'Paid');
+    if (r.status === 'Waiting') m.append(' · since ' + clock(r.at));
+    if (r.status === 'In Scan') m.append(' · started ' + clock(r.start));
+    if (r.status === 'Done' && r.end) m.append(' · done ' + clock(r.end));
+    d.append(m);
+    var a = el('div', 'act');
+    if (isDoctor() && r.status === 'Waiting') a.append(button('Start scan', 'btn main', function () { setStatus(r, 'In Scan', this); }));
+    if (isDoctor() && r.status === 'In Scan') a.append(button('Done', 'btn main', function () { setStatus(r, 'Done', this); }));
+    a.append(button(r.balance > 0 ? 'Collect / change' : r.balance < 0 ? 'Give back / change' : 'Change', 'btn', function () { detail(r); }));
+    d.append(a); l.append(d);
+  });
+}
+function setStatus(r, to, b) { send('status', { id: r.id, to: to }, b).then(function (d) { closeBox(); putRow(d.row); }).catch(fail); }
+
+function detail(r) {
+  var b = box('No. ' + r.id.slice(-3) + ' · ' + r.name), dead = r.status === 'Cancelled' || r.status === 'Refunded';
+  var after = function (d) { putRow(d.row); detail(d.row); };
+  var bits = [r.scan + ' ' + rs(r.fee), r.advance ? 'advance ' + rs(r.advance) + ' (' + r.token + ')' : '', r.surcharge ? 'cash charge ' + rs(r.surcharge) : '',
+    r.cash ? 'cash ' + rs(r.cash) : '', r.upi ? 'UPI ' + rs(r.upi) + (r.utr ? ' (..' + r.utr + ')' : '') : '', r.refunded ? 'given back ' + rs(r.refunded) : '',
+    r.exitFee ? 'cancel fee ' + rs(r.exitFee) : '', dead ? r.status + ': ' + r.reason : ''];
+  b.append(el('div', '', bits.filter(String).join(' · ')));
+
+  if (r.balance > 0) {
+    var key = newKey(), mode = '';
+    b.append(el('hr'), el('div', 'owe', rs(r.balance) + ' to collect'));
+    var row = el('div', 'row'), more = el('div', 'two'), tell = el('p');
+    var up = field('UPI part', 'decimal'), ut = field('UTR last 5 digits', 'numeric'), go = button('Collected', 'btn main', function () {
+      send('collect', { id: r.id, key: key, mode: mode, upiPart: Number(up.input.value) || 0, utr: ut.input.value }, go).then(after).catch(fail);
+    });
+    var show = function () {
+      row.querySelectorAll('.chip').forEach(function (x) { x.classList.toggle('on', x.textContent === mode); });
+      up.hidden = mode !== 'Split'; ut.hidden = !mode || mode === 'Cash'; go.hidden = !mode;
+      var q = quote({ balance: r.balance, feeInCash: r.cash - Math.min(r.refunded, r.cash) - r.surcharge, surcharge: r.surcharge }, mode, Number(up.input.value) || 0, 0);
+      tell.textContent = mode ? 'Collect ' + [q.upi ? rs(q.upi) + ' UPI' : '', q.cash ? rs(q.cash) + ' cash' : ''].filter(String).join(' + ') + (q.extra ? ' (with ' + rs(q.extra) + ' cash charge)' : '') : '';
+    };
+    ['Cash', 'UPI', 'Split'].forEach(function (m) { row.append(button(m, 'chip', function () { mode = m; show(); })); });
+    up.input.oninput = show; more.append(up, ut); b.append(row, more, tell, go); show();
+  }
+  if (r.balance < 0) {
+    var rk = newKey(), rr = el('div', 'row');
+    b.append(el('hr'), el('div', 'owe', rs(-r.balance) + ' to give back'));
+    (isDoctor() ? ['Cash', 'UPI'] : ['Cash']).forEach(function (m) { rr.append(button('Given back by ' + m, 'btn main', function () { send('refund', { id: r.id, key: rk, mode: m }, this).then(after).catch(fail); })); });
+    b.append(rr);
+  }
+  if (!dead && isDoctor()) {
+    b.append(el('hr'), el('div', 'lab', 'Scan actually done'));
+    var sel = el('select', 'btn'); sel.style.width = '100%'; sel.setAttribute('aria-label', 'Scan actually done');
+    S.boot.scans.forEach(function (s) { var o = el('option', '', s.name + '  ' + rs(s.fee)); o.value = s.name; o.selected = s.name === r.scan; sel.append(o); });
+    var ch = button('Change scan', 'btn main', function () { send('scan', { id: r.id, scan: sel.value }, ch).then(after).catch(fail); });
+    ch.style.marginTop = '8px'; ch.hidden = true; sel.onchange = function () { ch.hidden = sel.value === r.scan; };
+    b.append(sel, ch);
+  }
+  b.append(el('hr'));
+  var t = el('div', 'two'), nm = field('Patient name'), rf = field('Sharavathi bill / token'), dr = field('Referred by'), dt = field('Appointment date');
+  nm.input.value = r.name; rf.input.value = r.ref; dr.input.value = r.referred; dr.input.setAttribute('list', 'docs'); dt.input.type = 'date'; dt.input.value = keyToISO(r.day);
+  dt.hidden = !(r.advType === 'Future' && r.status === 'Waiting');
+  t.append(nm, rf, dr, dt); b.append(t);
+  var sv = button('Save details', 'btn', function () { send('edit', { id: r.id, name: nm.input.value, ref: rf.input.value, referred: dr.input.value, visitDate: dt.hidden ? '' : dt.input.value }, sv).then(function (d) { toast('Details saved.'); after(d); }).catch(fail); });
+  var pdf = button('Slip PDF', 'btn', function () { pdf.textContent = 'Making PDF…'; send('receipt', { id: r.id }, pdf).then(function (d) { putRow(d.row); givePdf(d, pdf); }).catch(function (e) { pdf.textContent = 'Slip PDF'; fail(e); }); });
+  var acts = el('div', 'row'); acts.append(sv, pdf);
+  if (isDoctor() && (r.status === 'In Scan' || r.status === 'Done')) acts.append(button('Back to waiting', 'btn', function () { setStatus(r, 'Waiting', this); }));
+  if (isDoctor() && r.status === 'Cancelled') acts.append(button('Undo cancel', 'btn', function () { setStatus(r, 'Waiting', this); }));
+  b.append(acts);
+  if (!isDoctor() && !dead) b.append(el('p', 'lab', 'To cancel or change the scan, ask the doctor.'));
+  if (isDoctor() && (r.status === 'Waiting' || r.status === 'In Scan')) {
+    b.append(el('hr'), el('div', 'lab', 'Cancel this patient: why?'));
+    var cr = el('div', 'row');
+    [['Patient choice', "Patient's choice (" + S.boot.exitPercent + '% kept)'], ['Clinic', 'Clinic reason (full refund)'], ['Medical', 'Medical reason (full refund)']].forEach(function (x) {
+      cr.append(button(x[1], 'btn red', function () { ask('Cancel ' + r.name + '?', [x[1]], 'Yes, cancel').then(function (y) { if (y) send('cancel', { id: r.id, reason: x[0] }).then(after).catch(fail); else detail(r); }); }));
+    });
+    b.append(cr);
+  }
+  b.append(el('hr'), button('Close', 'btn', closeBox));
+}
+var fieldNo = 0;
+function field(label, mode) { var f = el('div', 'f'), l = el('label', '', label), i = el('input'); i.id = 'x' + (++fieldNo); l.htmlFor = i.id; i.autocomplete = 'off'; if (mode) i.inputMode = mode; f.append(l, i); f.input = i; return f; }
+
+function givePdf(d, btn) {
+  var bin = atob(d.b64), bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  var file = new File([bytes], d.name, { type: 'application/pdf' });
+  btn.textContent = 'Saved in Drive. Download'; btn.classList.add('main');
+  btn.onclick = function () {
+    if (navigator.canShare && navigator.canShare({ files: [file] })) return navigator.share({ files: [file] }).catch(function () { });
+    var a = el('a'); a.href = URL.createObjectURL(file); a.download = d.name; document.body.append(a); a.click(); a.remove();
+  };
+  if (navigator.canShare && navigator.canShare({ files: [file] })) btn.textContent = 'Saved in Drive. Share';
+}
+
+/* ================================================================ EXPENSES */
+var xKey = newKey(), xCat = 'Stationery';
+function buildExpenses() {
+  $('cats').textContent = '';
+  ['Stationery', 'Parcel', 'Cash returned', 'Tea / food', 'Cleaning', 'Other'].forEach(function (c) { var b = button(c, 'chip', function () { xCat = c; mark('cats', c); }); b.dataset.v = c; $('cats').append(b); });
+  mark('cats', xCat); $('xList').textContent = 'Expenses saved now will show here.';
+}
+$('xSave').onclick = function () {
+  send('expense', { key: xKey, category: xCat, amount: num('xAmt'), paidTo: $('xTo').value, note: $('xNote').value }, $('xSave')).then(function (d) {
+    xKey = newKey(); ['xAmt', 'xTo', 'xNote'].forEach(function (i) { $(i).value = ''; }); toast('Expense saved.'); paintExpenses($('xList'), d.expenses);
+  }).catch(fail);
+};
+function paintExpenses(host, list) {
+  host.textContent = '';
+  var t = el('table'), sum = 0;
+  list.forEach(function (x) { var r = el('tr'); r.append(el('td', '', [x.category, x.note, x.paidTo].filter(String).join(' · ')), el('td', '', rs(x.amount))); t.append(r); sum += x.amount; });
+  host.append(el('div', 'lab', 'Expenses: ' + rs(sum)), list.length ? t : el('div', 'empty', 'No expenses.'));
+}
+
+/* ================================================================ DAY END */
+$('dLoad').onclick = loadDay; $('dDate').onchange = loadDay;
+function loadDay() {
+  var b = $('dLoad'); b.disabled = true;
+  call('dayEnd', { day: Number($('dDate').value.replace(/-/g, '')) }).then(paintDay).catch(fail).finally(function () { b.disabled = false; });
+}
+function paintDay(d) {
+  var h = $('dBody'), s = d.sum; h.textContent = '';
+  var tiles = el('div', 'tiles');
+  [['Cash collected', s.Cash_Collected - s.Cash_Refunds], ['UPI collected', s.UPI_Collected - s.UPI_Refunds], ['Google total', s.Google_Total], ['Expenses', s.Cash_Expenses], ['Cash that should be in the drawer', s.Net_Cash_In_Drawer],
+    ['Advances used today', s.Advances_Used_Today], ['Advances taken for later', s.Advances_Taken_For_Later], ['Advances waiting', s.Pending_Advances], ['Still due', s.Balance_Due]].forEach(function (t) {
+    var e = el('div', 'tile'); e.append(el('span', '', t[0]), el('b', '', rs(t[1]))); tiles.append(e);
+  });
+  h.append(tiles);
+  var cols = el('div', 'cols'), left = el('div', 'panel'), right = el('div', 'panel'), t = el('table'), inputs = {};
+  var head = el('tr'); ['', 'Google', 'Sharavathi', 'Difference'].forEach(function (x) { head.append(el('th', '', x)); }); t.append(head);
+  [['total', 'Day total', s.Google_Total, s.Sharavathi_Day_Total, s.Variance_Check, 1], ['cash', 'Cash', s.Cash_Collected - s.Cash_Refunds, s.Sharavathi_Cash, s.Cash_Variance, 1],
+    ['upi', 'UPI', s.UPI_Collected - s.UPI_Refunds, s.Sharavathi_UPI, s.UPI_Variance, 1], ['expenses', 'Expenses', s.Cash_Expenses, s.Sharavathi_Expenses, s.Expenses_Variance, 1],
+    ['advances', 'Advances', s.Advances_Taken_For_Later + s.Advances_Used_Today, s.Sharavathi_Advances, s.Advances_Variance, 1], ['patients', 'Patients', s.Patients, s.Sharavathi_Patients, s.Patients_Variance, 0]].forEach(function (x) {
+    var r = el('tr'), c = el('td'), i = inputs[x[0]] = el('input'); i.inputMode = 'decimal'; i.value = x[3]; i.setAttribute('aria-label', 'Sharavathi ' + x[1]); c.append(i);
+    r.append(el('td', '', x[1]), el('td', '', x[5] ? rs(x[2]) : x[2]), c, el('td', x[4] === '' ? '' : Math.abs(x[4]) < 0.5 ? 'ok' : 'bad', x[4] === '' ? '-' : Math.abs(x[4]) < 0.5 ? '✓' : x[5] ? rs(x[4]) : x[4]));
+    t.append(r);
+  });
+  var v = el('div', s.Result === 'TALLY' ? 'ok' : s.Result === 'CHECK' ? 'bad' : '', s.Result === 'TALLY' ? 'Tallies' : s.Result === 'CHECK' ? 'Does not tally' : 'Type the Sharavathi day total. The other boxes help find a gap.');
+  v.id = 'verdict'; d.hints.forEach(function (x) { v.append(el('p', '', x)); });
+  var go = button('Compare', 'btn main', function () {
+    var vals = {}; Object.keys(inputs).forEach(function (k) { vals[k] = inputs[k].value; });
+    send('dayEndSave', { day: d.day, values: vals }, go).then(paintDay).catch(fail);
+  });
+  left.append(t, v, go);
+  right.append(el('div', 'lab', 'Referring doctors'));
+  var rt = el('table'); d.referrals.forEach(function (x) { var r = el('tr'); r.append(el('td', '', x.name), el('td', '', x.count)); rt.append(r); }); right.append(d.referrals.length ? rt : el('div', 'empty', 'No patients.'));
+  if (d.missing.length) right.append(el('div', 'lab', 'No Sharavathi number yet: ' + d.missing.length), el('div', '', d.missing.join(', ')));
+  var ex = el('div'); ex.style.marginTop = '14px'; paintExpenses(ex, d.expenses); right.append(ex);
+  cols.append(left, right); h.append(cols);
+}
+
+/* ================================================================ SECURITY (doctor) */
+$('sLoad').onclick = loadSec;
+function loadSec() { var b = $('sLoad'); b.disabled = true; call('security').then(paintSec).catch(fail).finally(function () { b.disabled = false; }); }
+function when(ms) { return ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '-'; }
+function paintSec(d) {
+  var h = $('sBody'); h.textContent = '';
+  h.append(el('div', 'lab', 'Devices'));
+  var l = el('div', 'list'); l.style.marginBottom = '16px';
+  d.devices.forEach(function (x) {
+    var c = el('div', 'panel'), blocked = x.status !== 'Approved';
+    c.append(el('b', '', x.id + (x.id === d.me ? ' (this device)' : '')), el('div', '', x.role + ' · ' + x.info), el('div', blocked ? 'bad' : 'ok', x.status), el('div', '', 'Last login ' + when(x.last) + ' · approved ' + when(x.approved)));
+    if (x.id !== d.me) {
+      var b = button(blocked ? 'Allow again' : 'Block', blocked ? 'btn' : 'btn red', function () {
+        ask((blocked ? 'Allow ' : 'Block ') + x.id + '?', [x.info, blocked ? 'It can log in with the PIN again.' : 'It stops working at once.'], blocked ? 'Allow' : 'Block').then(function (y) {
+          if (y) call('device', { id: x.id, status: blocked ? 'Approved' : 'Blocked' }).then(paintSec).catch(fail);
+        });
+      });
+      b.style.marginTop = '8px'; c.append(b);
+    }
+    l.append(c);
+  });
+  h.append(l);
+  var cols = el('div', 'cols'), left = el('div', 'panel'), right = el('div', 'panel');
+  var rows = function (host, title, list, none) {
+    var t = el('table'); host.append(el('div', 'lab', title));
+    list.forEach(function (r) { var tr = el('tr'), td = el('td', r[2] ? 'bad' : '', r[1]); td.style.textAlign = 'left'; tr.append(el('td', '', r[0]), td); t.append(tr); });
+    host.append(list.length ? t : el('div', 'empty', none));
+  };
+  rows(left, 'Logins and tries', d.logins.map(function (x) { return [when(x.at), [x.event, x.role, x.id, x.info, x.detail].filter(String).join(' · '), !/^(Login|New device approved|Device allowed again)$/.test(x.event)]; }), 'None yet.');
+  rows(right, "Today's changes to bills", d.changes.map(function (x) { return [clock(x.at), [x.id.slice(-3), x.action, x.before + ' → ' + x.after, x.by].join(' · '), /^(Refund|Cancelled|Scan changed)/.test(x.action)]; }), 'No changes today.');
+  cols.append(left, right); h.append(cols);
+}
+
+/* ================================================================ START */
+function go(view) {
+  S.view = view;
+  ['new', 'queue', 'exp', 'day', 'sec'].forEach(function (v) { $('v-' + v).hidden = v !== view; });
+  $('bar').hidden = view !== 'new';
+  $('nav').querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.v === view); });
+  micSync();
+  if (view === 'queue') { paintQueue(); poll(); }
+  if (view === 'day') loadDay();
+  if (view === 'sec') loadSec();
+}
+function showLogin(msg) {
+  S.view = ''; micStop(); closeBox();
+  ['new', 'queue', 'exp', 'day', 'sec'].forEach(function (v) { $('v-' + v).hidden = true; });
+  $('bar').hidden = true; $('nav').hidden = true; $('login').hidden = false;
+  $('urlBox').hidden = IN_GOOGLE || !!S.url;
+  pend = ''; $('code').value = ''; $('codeBox').hidden = true; $('pin').disabled = false;
+  $('loginMsg').textContent = msg || '';
+}
+function start() {
+  return call('boot').then(function (b) {
+    S.boot = b; $('login').hidden = true;
+    var iso = keyToISO(b.today), d = new Date(iso + 'T12:00:00+05:30'), c = DAYS[d.getUTCDay()], st = document.documentElement.style;
+    st.setProperty('--a', c[0]); st.setProperty('--b', c[1]); st.setProperty('--tint', c[2]);
+    $('date').textContent = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
+    $('dDate').value = iso; $('dDate').max = iso;
+    var t = new Date(d.getTime() + 864e5); $('visitDate').min = t.toISOString().slice(0, 10);
+    var nav = $('nav'); nav.textContent = '';
+    [['new', 'New patient'], ['queue', 'Queue'], ['exp', 'Expenses']].concat(b.role === 'Doctor' ? [['day', 'Day end'], ['sec', 'Security']] : []).forEach(function (x) { var n = button(x[1], 'tab', function () { go(x[0]); }); n.dataset.v = x[0]; nav.append(n); });
+    nav.hidden = false;
+    buildForm(); buildExpenses(); resetForm(); micPaint(); micShow('', Rec ? 'Press Start once. After that it keeps listening by itself.' : 'Speech typing needs Chrome. Touch works.');
+    go(b.role === 'Doctor' ? 'queue' : 'new');
+  });
+}
+var pend = '';
+/** What Chrome tells about this device. A web page can't read the IMEI or serial number. */
+function deviceInfo() {
+  var size = screen.width + 'x' + screen.height, ua = navigator.userAgent, n = navigator.userAgentData;
+  var plain = (/Android[^;)]*(;[^;)]+)?/.exec(ua) || /iPad|iPhone|Windows|Macintosh|Linux/.exec(ua) || ['Unknown'])[0] + ', ' + size;
+  if (!n || !n.getHighEntropyValues) return Promise.resolve(plain);
+  return n.getHighEntropyValues(['model', 'platformVersion']).then(function (v) {
+    return [v.model, ((n.platform || '') + ' ' + (v.platformVersion || '')).trim(), size].filter(function (x) { return x && x.trim(); }).join(', ');
+  }).catch(function () { return plain; });
+}
+$('go').onclick = function () {
+  if (!IN_GOOGLE && !S.url) {
+    var u = $('url').value.trim();
+    if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)) { $('loginMsg').textContent = 'Paste the web app address that ends in /exec.'; return; }
+    S.url = u;
+  }
+  $('go').disabled = true; $('loginMsg').textContent = '';
+  deviceInfo().then(function (info) {
+    return call('login', pend ? { pend: pend, code: $('code').value, info: info } : { pin: $('pin').value, dev: store.get('dev'), info: info });
+  }).then(function (d) {
+    store.set('url', S.url);
+    if (d.pend) {
+      pend = d.pend; $('codeBox').hidden = false; $('pin').disabled = true; $('urlBox').hidden = true; $('code').focus();
+      $('loginMsg').textContent = 'New device. A code was sent to ' + d.to + '.';
+      return;
+    }
+    if (d.dev) store.set('dev', d.dev);
+    S.tok = d.tok; store.set('tok', d.tok); $('pin').value = ''; pend = ''; $('code').value = '';
+    return start();
+  }).catch(function (e) {
+    var msg = e.code === 'NET' ? 'Cannot reach the sheet. Check the internet and the address.' : e.message;
+    if (/expired|Start again/.test(msg)) showLogin();
+    if (!store.get('url')) S.url = '';
+    $('urlBox').hidden = IN_GOOGLE || !!S.url; $('loginMsg').textContent = msg;
+  }).finally(function () { $('go').disabled = false; });
+};
+$('code').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('go').click(); });
+$('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('go').click(); });
+resetForm();
+if (S.tok && (IN_GOOGLE || S.url)) start().catch(function (e) { showLogin(e.code === 'NET' ? 'Cannot reach the sheet. Check the internet, then reload.' : e.message); }); else showLogin();
+// a page left open overnight must not keep yesterday's date
+setInterval(function () { if (S.boot && !F.name.value && !saving && !$('modal').firstChild && Number(new Date(Date.now() + 198e5).toISOString().slice(0, 10).replace(/-/g, '')) !== S.boot.today) start().catch(function () { }); }, 60000);
+</script>
+</body>
+</html>
