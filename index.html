@@ -696,7 +696,9 @@ function detail(r) {
   t.append(nm, rf, dr, dt); b.append(t);
   var sv = button('Save details', 'btn', function () { send('edit', { id: r.id, name: nm.input.value, ref: rf.input.value, referred: dr.input.value, visitDate: dt.hidden ? '' : dt.input.value }, sv).then(function (d) { toast('Details saved.'); after(d); }).catch(fail); });
   var pdf = button('Slip PDF', 'btn', function () { pdf.textContent = 'Making PDF…'; send('receipt', { id: r.id }, pdf).then(function (d) { putRow(d.row); givePdf(d, pdf); }).catch(function (e) { pdf.textContent = 'Slip PDF'; fail(e); }); });
-  var acts = el('div', 'row'); acts.append(sv, pdf);
+  var ph = button(r.photo ? 'Photo taken ✓ Retake' : 'Take patient photo', 'btn', function () { pickFile('image/*', true).then(function (f) { return photo34(f); }).then(function (b64) { return send('photo', { id: r.id, b64: b64 }, ph); }).then(function (d) { toast('Photo saved.'); after(d); }).catch(fail); });
+  var acts = el('div', 'row'); acts.append(sv, pdf, ph);
+  if (isDoctor() && !dead) acts.append(button(r.report ? 'Report ready ✓ Open' : 'Report', 'btn main', function () { reportBox(r); }));
   if (isDoctor() && (r.status === 'In Scan' || r.status === 'Done')) acts.append(button('Back to waiting', 'btn', function () { setStatus(r, 'Waiting', this); }));
   if (isDoctor() && r.status === 'Cancelled') acts.append(button('Undo cancel', 'btn', function () { setStatus(r, 'Waiting', this); }));
   b.append(acts);
@@ -724,6 +726,58 @@ function givePdf(d, btn) {
     var a = el('a'); a.href = URL.createObjectURL(file); a.download = d.name; document.body.append(a); a.click(); a.remove();
   };
   if (navigator.canShare && navigator.canShare({ files: [file] })) btn.textContent = 'Saved in Drive. Share';
+}
+
+/* ================================================================ PHOTO AND WORD REPORT */
+function pickFile(accept, camera) {
+  return new Promise(function (ok) {
+    var i = el('input'); i.type = 'file'; i.accept = accept; i.hidden = true;
+    if (camera) i.setAttribute('capture', 'environment');
+    i.onchange = function () { if (i.files[0]) ok(i.files[0]); i.remove(); };
+    document.body.append(i); i.click();
+  });
+}
+function toB64(blob) {
+  return new Promise(function (ok, no) { var f = new FileReader(); f.onload = function () { ok(f.result.split(',')[1]); }; f.onerror = function () { no(new Error('The file could not be read.')); }; f.readAsDataURL(blob); });
+}
+/** Passport shape (3:4), small enough to travel on a weak connection. The face is usually above the middle. */
+function photo34(file) {
+  return new Promise(function (ok, no) {
+    var im = new Image(), u = URL.createObjectURL(file);
+    im.onerror = function () { no(new Error('This is not a photo.')); };
+    im.onload = function () {
+      var w = im.naturalWidth, h = im.naturalHeight, cw = Math.min(w, h * 0.75), ch = cw / 0.75, c = el('canvas');
+      c.width = 450; c.height = 600;
+      c.getContext('2d').drawImage(im, (w - cw) / 2, (h - ch) * 0.3, cw, ch, 0, 0, 450, 600);
+      URL.revokeObjectURL(u);
+      ok(c.toDataURL('image/jpeg', 0.88).split(',')[1]);
+    };
+    im.src = u;
+  });
+}
+function reportBox(r) {
+  var b = box('Report · ' + r.name), wait = el('p', 'lab', '');
+  var finish = function (d) { putRow(d.row); r = d.row; reportBox(r); giveWord(d); toast('Report is ready with the photo.'); };
+  var make = function (args, btn) { wait.textContent = 'Putting the photo in…'; args.id = r.id; send('report', args, btn).then(finish).catch(function (e) { wait.textContent = ''; if (e.code === 'BACK') reportBox(r); fail(e); }); };
+  if (r.report) b.append(el('p', '', 'The finished Word report is ready. Read it once, then print from Word.'), button('Open in Word', 'btn main', function () { send('reportFile', { id: r.id }, this).then(giveWord).catch(fail); }), el('hr'));
+  if (!r.photo) b.append(el('p', 'owe', 'Take the patient photo first.'));
+  else {
+    b.append(el('div', 'lab', r.report ? 'Use a corrected report instead' : 'Choose the Word report from Gemini (Export > Drive)'));
+    var l = el('div', 'files', 'Looking in Drive…'); b.append(l);
+    call('reports', { id: r.id }).then(function (d) {
+      l.textContent = d.files.length ? '' : 'No Word report from the last 2 days is in Drive.';
+      d.files.forEach(function (f) { var x = button((f.match ? '★ ' : '') + f.name + ' · ' + when(f.at), 'btn' + (f.match ? ' main' : ''), function () { make({ file: f.id }, x); }); x.style.cssText = 'display:block;width:100%;text-align:left;margin:6px 0;overflow-wrap:anywhere;white-space:normal'; l.append(x); });
+    }).catch(function (e) { l.textContent = ''; fail(e); });
+    var up = button('Or choose a downloaded Word file', 'btn', function () { pickFile('.docx').then(toB64).then(function (t) { make({ b64: t }, up); }).catch(fail); });
+    b.append(up);
+  }
+  b.append(wait, el('hr'), button('Back', 'btn', function () { detail(r); }));
+}
+function giveWord(d) {
+  var bin = atob(d.b64), bytes = new Uint8Array(bin.length), a = el('a');
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })); a.download = d.name;
+  document.body.append(a); a.click(); a.remove();
 }
 
 /* ================================================================ EXPENSES */
